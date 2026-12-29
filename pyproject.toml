@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyGVF"
+version = "0.1.0"
+description = "A Python implementation of the Gesture Variation Follower (GVF)"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Alex Nieva"}]
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+examples = ["pandas>=2.0", "matplotlib>=3.7", "python-osc>=1.8"]
+
+[tool.setuptools]
+packages = ["pygvf"]

@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+examples/tstick571/report/*.aux
+examples/tstick571/report/*.log
+examples/tstick571/report/*.out
+examples/tstick571/report/*.bbl
+examples/tstick571/report/*.blg
+examples/tstick571/report/*.synctex.gz
+*.egg-info/
+build/
+dist/

@@ -1,0 +1,142 @@
+% MUMT 621 final project description, ISMIR paper format (two columns, 10 pt Times).
+% References in Chicago author-date style, as the course requires.
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{ismir}                 % no "submission" option: no line numbers
+\usepackage{amsmath,url}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[hidelinks,implicit=false]{hyperref}   % real link annotations: URLs stay clickable when they wrap
+
+% Replace the ISMIR copyright notice with a course note
+\makeatletter
+\renewcommand{\permission}{%
+  \begin{figure}[b]{\footnotesize
+    MUMT 621 (Music Information Acquisition, Preservation, and Retrieval), final project, McGill University, December 2026.}
+  \end{figure}}
+\makeatother
+
+\title{Gesture Variation Following on the T-Stick:\\A Python Implementation and Evaluation}
+\oneauthor
+  {Alex Nieva}
+  {Input Devices and Music Interaction Laboratory (IDMIL), McGill University}
+
+\def\authorname{Alex Nieva}
+\sloppy
+
+% Chicago author-date references, written by hand
+\newenvironment{chicagorefs}{\section{References}\small\begin{list}{}{%
+  \setlength{\leftmargin}{1.5em}\setlength{\itemindent}{-1.5em}\setlength{\itemsep}{2pt}\setlength{\parsep}{0pt}}}%
+  {\end{list}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The Gesture Variation Follower (GVF) is a particle filter that recognizes a gesture while it is being performed and, at the same time, estimates how the performance varies from a recorded template in speed and in scale. I present an independent Python implementation of GVF and evaluate it on three gestures (circle, swing and mini jab) performed with the T-Stick 571, a fifth-generation digital musical instrument from the Input Devices and Music Interaction Laboratory (IDMIL), using its 3-axis accelerometer. Settings were chosen on a practice set; the final set has 45 takes, 15 per gesture, with deliberate variations of tempo and size. With five templates per gesture, GVF recognized 71 of 90 test runs (74 of 90 after widening the range of starting speeds), including all 30 circle runs; one template per gesture gave 56 of 90. A controlled test on time-stretched and scaled takes shows that speed is recovered within 4\% from half to 1.4 times the template speed, while scale estimates are pulled toward the template's size. Recognition failed mainly on slowly performed swings. I discuss this in terms of the distinction between impulsive and sustained sound-producing actions.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+Gesture recognition for music performance differs from classification in other domains: what a performer varies within a gesture, such as its speed, size or timing, is often the expressive content, not noise to be discarded (Bevilacqua et al.\ 2026). The Gesture Variation Follower (GVF) (Caramiaux et al.\ 2014) addresses this by tracking, frame by frame, which template is being performed, how far through it the performer is (its phase), and the speed and scale of the performance relative to the template. It follows the Gesture Follower (Bevilacqua et al.\ 2007), which aligns a performance with templates in real time but does not estimate variations explicitly.
+
+This project is a step toward enhancing the gesture recognition embedded in the T-Stick, a family of digital musical instruments developed at IDMIL, whose fifth generation I use here (Niyonsenga and Wanderley 2024). Its firmware already includes a few gesture-detection tools, but none of them is based on machine learning. Before any port to the instrument's microcontroller, I wanted a version of GVF that I can test offline. The contributions are: (1) an independent Python implementation of GVF; (2) a recorder for the T-Stick's Open Sound Control (OSC) stream that rebuilds timing from the instrument's own frame counter; (3) an evaluation on recorded gestures with controlled and performed variations; and (4) a discussion of why one of the three gestures fails when performed slowly. The implementation is a general Python package, pyGVF, usable with any sensor data; the T-Stick recordings, scripts and results are included as an example.\footnote{\url{https://github.com/alexnieva/pyGVF}}
+
+\section{GVF in Brief}\label{sec:gvf}
+
+GVF keeps many guesses at once about the gesture being performed (Caramiaux et al.\ 2014). Each guess, a \emph{particle}, names a template and says how far through it the performer is (its phase, from 0 to 1), how fast (its speed) and how large (its scale, one per input dimension). \figref{fig:process} shows the four steps run at every frame. Each particle first moves along its template by its speed, with a little random variation. It is then weighted by how closely its template, at its phase and scale, matches the incoming sample; the \emph{tolerance} sets how close counts as a match. When most of the weight sits on a few particles, those are duplicated and the rest dropped (resampling; Arulampalam et al.\ 2002). Finally, each gesture's probability is the total weight of its particles, and phase, speed and scale are their weighted means. Templates and incoming data are both shifted so that their first sample is the origin.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[alt={Particles on three templates and the four steps of GVF},width=\textwidth]{figures/gvf_process.png}
+  \caption{How GVF follows a gesture, here 10\% into a circle test take (frame 16 of 167), with one template per gesture. (a) Each dot is a particle, placed at its phase on its template (the x axis of the accelerometer, scaled); phase is the position along the template, from its first to its last sample. Dot size shows the particle's weight: dots near the dashed line, the stick's current reading, weigh more, though weights use all three axes, not only the x axis shown. (b) Each gesture's probability at the same frame: the summed weight of its particles. The circle already leads. (c) The steps run at every frame.}
+  \label{fig:process}
+\end{figure*}
+
+The original C++ implementation, the GVFlib library, is distributed in the ofxGVF repository (``ofx'' marks an add-on for openFrameworks, a C++ toolkit for creative coding). Reading it before writing my own, I found several points where its defaults differ from the paper (a Gaussian rather than Student's $t$ likelihood, acceleration in the dynamics) and a resampling step that can never select the first particle. My implementation, in NumPy (Python's array library), mirrors GVFlib's structure and names (a GVF class, a gesture template class, and configuration, parameter and outcome structures) and follows the paper's model, but with GVFlib's default Gaussian likelihood, linear interpolation of templates, log-domain weights to avoid numerical underflow, and systematic resampling over all particles. With 1000 particles and 15 templates it needs 0.25~ms per frame on average (95th percentile at most 0.55~ms) on a cloud virtual machine, against a frame period of 7.44~ms; timing on a performer's laptop and on the instrument's microcontroller remains to be measured.
+
+\section{Recording Setup}\label{sec:setup}
+
+The instrument is the T-Stick 571 (its serial number), a fifth-generation Sopranino T-Stick (firmware 240401) with an inertial measurement unit (accelerometer, gyroscope, magnetometer), capacitive touch sensing and a force-sensing resistor (FSR). It sends about 20 OSC addresses over Wi-Fi at 134.7 frames per second. I used the 3-axis accelerometer (m/s$^2$) as GVF's input and the FSR to segment gestures: the performer holds it pressed from the start to the end of each gesture, and takes are trimmed to the span where its value exceeds a threshold (600, against about 90 at rest and 2300 pressed).
+
+Samples arrive over Wi-Fi in clumps (76\% shared an arrival time stamp in a first recorder in Max, 16.5\% in a Python recorder), so time is rebuilt from the stick's own frame counter, which also shows that no frames were lost inside any gesture.
+
+\section{Data and Protocol}\label{sec:data}
+
+Three gestures were recorded by the author (\figref{fig:takes}): a \emph{circle} drawn with the stick; a \emph{swing}, a single percussive stroke; and a \emph{mini jab}, three short jabs with both hands on the instrument. A \emph{practice set} (5 takes per gesture) was used to develop the recorder and choose the settings. The \emph{final set} has 15 takes per gesture: takes 1--5 are templates, performed comfortably; takes 6--15 are tests, performed with deliberate variations noted at recording time (slow, very slow, fast, small, large, and combinations).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[alt={Accelerometer traces of the 45 final takes},width=0.7\textwidth]{figures/final_takes.png}
+  \caption{The 45 final takes, trimmed to the FSR press: templates (takes 1--5) in colour, test takes (6--15) in grey.}
+  \label{fig:takes}
+\end{figure*}
+
+Each accelerometer axis is divided by its standard deviation over the templates. Settings chosen on the practice set (one template per gesture, four test takes) were: accelerometer only, tolerance 0.8 (in these standard-deviation units), 1000 particles. On the practice set the accelerometer recognized 33 of 36 test runs, the gyroscope at most 27 and both together at most 28. Two template schemes were compared on the final set: \emph{A}, all five templates per gesture (15 templates; a gesture is recognized when its templates hold the most weight), and \emph{B}, one template per gesture (the median-duration take). Every test take was run with three random seeds. A run is recognized when the correct gesture holds the most weight at the take's last frame; speed and scale (averaged over the axes) are medians over 25--90\% of the take.
+
+To measure speed and scale estimation against a known truth, a \emph{controlled test} time-stretches each final test take by factors 0.5--2.0 and scales it by 0.6--1.5 about its first sample, and compares GVF's estimates with those on the unchanged take (same seed).
+
+\section{Results}\label{sec:results}
+
+\begin{table}[t]
+  \centering\small
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Setup & Circle & Swing & Jab & Total \\
+    \midrule
+    B, 1000 particles & 18 & 8 & 30 & 56/90 \\
+    A, 1000 particles & 30 & 17 & 24 & 71/90 \\
+    A, 1000, speeds 0.3--2.5 & 30 & 18 & 26 & 74/90 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Test runs recognized on the final set (10 takes $\times$ 3 seeds per gesture). Starting speeds 0.5--1.6 unless stated. Counts are correct recognitions; with B, 12 circle and 16 swing runs were labelled mini jab.}
+  \label{tab:recog}
+\end{table}
+
+\tabref{tab:recog} summarizes recognition. Five templates per gesture clearly outperform one. With a single template, every mini jab run was recognized, but 28 of the 60 circle and swing runs were also labelled mini jab: uncertain takes were pulled toward that gesture. With scheme A, all 30 circle runs were recognized, and with the wider speed range the correct gesture was held with more than 80\% probability from a median 8\% of the way through the gesture. Counted by take (correct in at least 2 of 3 seeds), 25 of 30 takes were recognized (circle 10, swing 6, mini jab 9; chance is one in three), and the seeds agreed on 83\% of takes. Tripling the particles to 3000 added only three runs, so 1000 were kept.
+
+Misses follow tempo, not size (\figref{fig:tempo}a, wider speed range): takes performed faster than the templates were all recognized (24/24 runs), takes more than 1.4 times slower only in 7 of 12, and swings slower than 1.12 times the template duration in 1 of 12. Where a take was recognized, GVF's speed estimate followed the expected speed (template duration over take duration; Pearson's $r$ = 0.60, median error 0.13 over the 74 recognized runs, \figref{fig:tempo}b).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[alt={Recognition against tempo and speed estimates},width=\columnwidth]{figures/speed_effect.png}
+  \caption{Final test takes, scheme A, starting speeds 0.3--2.5. (a) Runs recognized against take duration relative to the templates. (b) GVF's speed estimate against the expected speed; open markers: recognized in fewer than 2 of 3 runs.}
+  \label{fig:tempo}
+\end{figure}
+
+In the controlled test (\figref{fig:grid}), speed was recovered within 4\% from 0.5 to 1.4 times the template speed, at every scale. Scale estimates had the right direction but were pulled toward 1: a gesture scaled by 0.6 read as about 0.8, and by 1.5 as about 1.1--1.2. Recognition stayed between 68\% and 89\% across the grid. Circles were recognized in at least 97\% of runs at every speed, mini jabs in 79--93\%, swings only in 32--62\%, falling as the swing was slowed.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[alt={Controlled speed and scale test heatmaps},width=0.78\textwidth]{figures/controlled_grid.png}
+  \caption{Controlled test on the 30 final test takes (scheme A, starting speeds 0.3--2.5, 90 runs per cell). (a) Share recognized. (b, c) Median estimate relative to the unchanged take, over the applied factor (1.00 = exact), where both were recognized.}
+  \label{fig:grid}
+\end{figure*}
+
+The starting speeds were widened from 0.5--1.6 to 0.3--2.5 after the practice-set controlled test showed that the narrower range capped estimates at twice the template speed (1.75 instead of 2.0; 1.97 after); the wider range was then applied once to the final set.
+
+\section{Discussion}\label{sec:discussion}
+
+The weak gesture is the swing, and the reason appears twofold. First, a swing is an impulsive action: its identity lies in a fast preparation, an acceleration peak at the stroke and a rebound. Godøy, extending Schaeffer's typology of sound objects, distinguishes impulsive, sustained and iterative sound-producing actions (Godøy 2006), and argues that lengthening an impulsive motion turns it into a sustained one (Godøy 2024). Since acceleration grows with the square of speed, a slow swing loses the peaks that define it: it is a different movement rather than a stretched copy. For example, in real life, it is not customary to strike a gong in slow motion, and GVF's assumption that a variation is the same shape changed in time and size does not hold for such gestures. Accordingly, 9 of the 12 missed swing runs were taken for circles, the sustained gesture. The circle, a sustained action, survives slowing; the mini jab, iterative, holds up until slowed strongly. Second, the controlled test shows that even a perfectly time-stretched slow swing is recognized less often, so part of the failure lies in the model and templates, not only in the performance.
+
+The accelerometer also confounds speed and size: a circle performed faster produces larger accelerations, while the share due to gravity stays and shifts as the stick tilts, so GVF's scale is the scale of the signal, not of the movement. For the same reason, the controlled test, which stretches time without changing amplitude, follows GVF's own model rather than a real slowed performance. On the practice set, adding the gyroscope did not help, apparently because wrist rotation varied from take to take; for rotation-based gestures it may be the better input. Which variations are meaningful, and therefore which inputs and settings to use, depends on the type of gesture, a choice that could be left to instrument designers and performers to analyse when setting up an instrument for actual performance.
+
+\section{Limitations and Future Work}\label{sec:future}
+
+All gestures come from one performer, the author, and one instrument, so the numbers describe this data set. Gesture onsets were given by the FSR rather than detected in the stream, and GVF was not compared with a simpler baseline such as dynamic time warping (DTW) to the nearest template. Settings were chosen with one template per gesture and used with five. A broader evaluation would have other people perform the gestures, use gestures taken from actual performances, and record experienced T-Stick performers for a more realistic comparison. Next steps are a real-time version that receives the OSC stream and sends GVF's estimates to sound synthesis; a comparison with the original C++ implementation, for agreement and speed; a test of the paper's Student's \textit{t} likelihood (an option in GVFlib); and a port to the T-Stick's microcontroller.
+
+\section{AI and LLM Use Statement}
+Claude (Anthropic), a large language model (LLM), was used to help write and test the recorder, the Python implementation of GVF and the evaluation scripts, to run the analyses, and to draft this text, which the author reviewed and edited.
+
+\begin{chicagorefs}
+\item Arulampalam, M.\ Sanjeev, Simon Maskell, Neil Gordon, and Tim Clapp. 2002. ``A Tutorial on Particle Filters for Online Nonlinear/Non-Gaussian Bayesian Tracking.'' \textit{IEEE Transactions on Signal Processing} 50 (2): 174--88. \url{https://doi.org/10.1109/78.978374}.
+\item Bevilacqua, Frédéric, Jules Françoise, Sarah Fdili Alaoui, and Baptiste Caramiaux. 2026. ``Machine Learning in Movement-Based Interaction for Performing Arts Applications.'' In \textit{Human-Centered Machine Learning}, edited by Rebecca Fiebrink, Marco Gillies, and Gonzalo Ramos, 77--104. Cambridge: Cambridge University Press. \url{https://doi.org/10.1017/9781108872225.005}.
+\item Bevilacqua, Frédéric, Fabrice Guédy, Norbert Schnell, Emmanuel Fléty, and Nicolas Leroy. 2007. ``Wireless Sensor Interface and Gesture-Follower for Music Pedagogy.'' In \textit{Proceedings of the International Conference on New Interfaces for Musical Expression (NIME)}, 124--29. New York.
+\item Caramiaux, Baptiste, Nicola Montecchio, Atau Tanaka, and Frédéric Bevilacqua. 2014. ``Adaptive Gesture Recognition with Variation Estimation for Interactive Systems.'' \textit{ACM Transactions on Interactive Intelligent Systems} 4 (4): 18:1--34. \url{https://doi.org/10.1145/2643204}.
+\item Godøy, Rolf Inge. 2006. ``Gestural-Sonorous Objects: Embodied Extensions of Schaeffer's Conceptual Apparatus.'' \textit{Organised Sound} 11 (2): 149--57. \url{https://doi.org/10.1017/S1355771806001439}.
+\item Godøy, Rolf Inge. 2024. ``Motion Shapes for Sound Shaping.'' \textit{Frontiers in Psychology} 15: 1449021. \url{https://doi.org/10.3389/fpsyg.2024.1449021}.
+\item Niyonsenga, Albert-Ngabo, and Marcelo M.\ Wanderley. 2024. ``Take Five: Improving Maintainability and Reliability of the T-Stick.'' In \textit{Proceedings of the International Conference on New Interfaces for Musical Expression (NIME)}, edited by S M Astrid Bin and Courtney N.\ Reed, 5--11. Utrecht. \url{https://doi.org/10.5281/zenodo.13904766}.
+\end{chicagorefs}
+
+\end{document}

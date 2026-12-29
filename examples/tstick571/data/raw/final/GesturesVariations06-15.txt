@@ -1,0 +1,35 @@
+Gestures variations for MUMT 621 final project. 
+
+G1-06: small
+G1-07: large
+G1-08: fast
+G1-09: slow
+G1-10: very slow
+G1-11: medium
+G1-12: extra large
+G1-13: small
+G1-14: normal
+G1-15: faster
+
+G2-06: slow
+G2-07: fast
+G2-08: small and fast
+G2-09: small and slow
+G2-10: big and sort of fast
+G2-11: bigger
+G2-12: very slow
+G2-13: normal
+G2-14: medium
+G2-15: fast
+
+G3-06: slow
+G3-07: fast
+G3-08: big
+G3-09: slow or very slow
+G3-10: small
+G3-11: medium
+G3-12: normal
+G3-13: very fast
+G3-14: slow and big
+G3-15: fast and big
+
