@@ -87,7 +87,7 @@ In the plot window: space starts and stops a take (saved at once as `g<gesture>_
 
 ## Example: the T-Stick 571
 
-`examples/tstick571/` holds a complete evaluation on three gestures performed with a fifth-generation T-Stick, with its recordings, scripts, results and report (MUMT 621 final project, McGill University, Fall 2026). See its [README](examples/tstick571/README.md).
+`examples/tstick571/` holds a complete evaluation on three gestures performed with a fifth-generation T-Stick, with its recordings, scripts, results and report (MUMT 621 final project, McGill University, Fall 2026). It also runs the original C++ GVFlib on the same data for comparison: the two agree within the variation between random seeds. See its [README](examples/tstick571/README.md).
 
 ## References
 
@@ -97,4 +97,6 @@ GVFlib and its openFrameworks, Max and Pure Data wrappers: https://github.com/bc
 
 ## Licence
 
-MIT, see `LICENSE`.
+Copyright (C) 2026 Alex Nieva.
+
+pyGVF is free software under the GNU Lesser General Public License, version 3 (LGPL v3), the licence of the original GVFlib: see `LICENSE`, which adds its permissions to the GNU General Public License, version 3, in `COPYING`. pyGVF is an independent implementation of the published method and contains no GVFlib code.

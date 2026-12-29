@@ -11,3 +11,7 @@ examples/tstick571/report/*.synctex.gz
 *.egg-info/
 build/
 dist/
+
+# GVFlib comparison: fetched source and compiled runner
+examples/tstick571/gvflib/ofxGVF/
+examples/tstick571/gvflib/gvflib_run
