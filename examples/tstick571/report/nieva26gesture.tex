@@ -4,6 +4,7 @@
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{ismir}                 % no "submission" option: no line numbers
+\raggedbottom                       % columns end where their text ends (the template's \flushbottom stretches gaps)
 \usepackage{amsmath,url}
 \usepackage{graphicx}
 \usepackage{booktabs}
@@ -54,7 +55,7 @@ GVF keeps many guesses at once about the gesture being performed (Caramiaux et a
   \label{fig:process}
 \end{figure*}
 
-The original C++ implementation, the GVFlib library, is distributed in the ofxGVF repository (``ofx'' marks an add-on for openFrameworks, a C++ toolkit for creative coding). Reading it before writing my own, I found several points where its defaults differ from the paper (a Gaussian rather than Student's $t$ likelihood, acceleration in the dynamics) and a resampling step that can never select the first particle. My implementation, in NumPy (Python's array library), mirrors GVFlib's structure and names (a GVF class, a gesture template class, and configuration, parameter and outcome structures) and follows the paper's model, but with GVFlib's default Gaussian likelihood, linear interpolation of templates, log-domain weights to avoid numerical underflow, and systematic resampling over all particles. With 1000 particles and 15 templates it needs 0.48~ms per frame on average (95th percentile at most 1.15~ms) on a laptop (MacBook Pro, 2.7~GHz quad-core Intel Core i7), against a frame period of 7.44~ms; timing on the instrument's microcontroller remains to be measured.
+The original C++ implementation, the GVFlib library, is distributed in the ofxGVF repository (``ofx'' marks an add-on for openFrameworks, a C++ toolkit for creative coding). Reading it before writing my own, I found several points where its defaults differ from the paper (a Gaussian rather than Student's $t$ likelihood, acceleration in the dynamics) and a resampling step that can never select the first particle. My implementation, in NumPy (Python's array library), mirrors GVFlib's structure and names (a GVF class, a gesture template class, and configuration, parameter and outcome structures) and follows the paper's model, but with GVFlib's default Gaussian likelihood, linear interpolation of templates, log-domain weights to avoid numerical underflow, and systematic resampling over all particles. With 1000 particles and 15 templates it needs 0.48~ms per frame on average (95th percentile at most 1.15~ms) on a laptop (MacBook Pro, 2.7~GHz quad-core Intel Core i7), against a frame period of 7.44~ms.
 
 \section{Recording Setup}\label{sec:setup}
 
@@ -132,7 +133,7 @@ Claude (Anthropic), a large language model (LLM), was used to help write and tes
 \begin{chicagorefs}
 \item Arulampalam, M.\ Sanjeev, Simon Maskell, Neil Gordon, and Tim Clapp. 2002. ``A Tutorial on Particle Filters for Online Nonlinear/Non-Gaussian Bayesian Tracking.'' \textit{IEEE Transactions on Signal Processing} 50 (2): 174--88. \url{https://doi.org/10.1109/78.978374}.
 \item Bevilacqua, Frédéric, Jules Françoise, Sarah Fdili Alaoui, and Baptiste Caramiaux. 2026. ``Machine Learning in Movement-Based Interaction for Performing Arts Applications.'' In \textit{Human-Centered Machine Learning}, edited by Rebecca Fiebrink, Marco Gillies, and Gonzalo Ramos, 77--104. Cambridge: Cambridge University Press. \url{https://doi.org/10.1017/9781108872225.005}.
-\item Bevilacqua, Frédéric, Fabrice Guédy, Norbert Schnell, Emmanuel Fléty, and Nicolas Leroy. 2007. ``Wireless Sensor Interface and Gesture-Follower for Music Pedagogy.'' In \textit{Proceedings of the International Conference on New Interfaces for Musical Expression (NIME)}, 124--29. New York.
+\item Bevilacqua, Frédéric, Fabrice Guédy, Norbert Schnell, Emmanuel Fléty, and Nicolas Leroy. 2007. ``Wireless Sensor Interface and Gesture-Follower for Music Pedagogy.'' In \textit{Proceedings of the International Conference on New Interfaces for Musical Expression (NIME)}, 124--29. New York. \url{https://doi.org/10.5281/zenodo.1177045}.
 \item Caramiaux, Baptiste, Nicola Montecchio, Atau Tanaka, and Frédéric Bevilacqua. 2014. ``Adaptive Gesture Recognition with Variation Estimation for Interactive Systems.'' \textit{ACM Transactions on Interactive Intelligent Systems} 4 (4): 18:1--34. \url{https://doi.org/10.1145/2643204}.
 \item Godøy, Rolf Inge. 2006. ``Gestural-Sonorous Objects: Embodied Extensions of Schaeffer's Conceptual Apparatus.'' \textit{Organised Sound} 11 (2): 149--57. \url{https://doi.org/10.1017/S1355771806001439}.
 \item Godøy, Rolf Inge. 2024. ``Motion Shapes for Sound Shaping.'' \textit{Frontiers in Psychology} 15: 1449021. \url{https://doi.org/10.3389/fpsyg.2024.1449021}.
